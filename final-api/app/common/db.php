@@ -9,14 +9,12 @@ function db(): PDO
         return $connection;
     }
 
-    // Update these settings for your local MySQL database.
-    $config = [
-        'host' => '127.0.0.1',
-        'port' => 3306,
-        'name' => 'final_course',
-        'username' => 'root',
-        'password' => '',
-    ];
+    // Local settings live in final-api/config.php, which is not committed.
+    $configFile = __DIR__ . '/../../config.php';
+    if (!is_file($configFile)) {
+        throw new RuntimeException('Missing final-api/config.php. Copy config.example.php to config.php.');
+    }
+    $config = (require $configFile)['db'];
     $dsn = sprintf(
         'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
         $config['host'],

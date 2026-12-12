@@ -1,0 +1,21 @@
+# Cấu hình riêng từng máy (có mật khẩu)
+/final-api/config.php
+.env
+.env.*
+!.env.example
+
+# Thư viện và bản build
+node_modules/
+vendor/
+dist/
+
+# Ảnh người dùng tải lên, nhật ký
+**/web/avatar/*
+!**/web/avatar/.gitkeep
+*.log
+
+# Hệ điều hành, trình soạn thảo
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

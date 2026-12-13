@@ -40,6 +40,36 @@ Giao diện Vue (`final-frontend`) và file SQL tạo bảng chưa có, sẽ b�
 
 API mẫu: `http://127.0.0.1:8000/app/controller/announcement.php` (cần có bảng `announcements`).
 
+## Phân quyền trong API (`app/common/auth.php`)
+
+Mọi API nghiệp vụ gọi một trong hai hàm này ở đầu controller (sau `api_init()`):
+
+```php
+require_once __DIR__ . '/../common/auth.php';
+
+api_init();
+require_user();               // API của user: 401 chưa đăng nhập / bị khóa, 403 nếu là admin
+$uid = current_user_id();     // luôn lấy từ session, không đọc từ form / URL
+// SELECT ... FROM customers WHERE id = :id AND user_id = :uid
+
+require_admin();              // API của admin: 401 chưa đăng nhập, 403 nếu là user
+```
+
+- `require_user()` đọc lại `users.status` mỗi request; khác 1 (bị khóa, bị xóa…) thì hủy session và trả 401.
+- `$_SESSION['user']` gồm `id`, `email`, `name`, `avatar`, `role` (= `'user'`), `login_at` (`Y-m-d H:i:s`); `$_SESSION['admin']` gồm `id`, `login_id`, `role` (= `'admin'`), `login_at`. Mỗi session chỉ giữ một vai trò.
+- Hàm khác: `start_session()`, `login_session($role, $data)`, `destroy_session()`, `password_rule_error($password)` (quy tắc mật khẩu 8–32 ký tự, có chữ và số; trả câu báo lỗi hoặc `null`).
+
+## Kiểm thử tự động
+
+Cần MySQL / MariaDB. Các test tạo lại bảng trong DB **riêng cho test** (mặc định `final_course_test`, mọi bảng trong đó bị xóa), không đụng DB thật:
+
+```
+cd final-api
+TEST_DB_USER=root TEST_DB_PASS= php tests/test_auth.php
+```
+
+Biến môi trường: `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_NAME`, `TEST_DB_USER`, `TEST_DB_PASS`. `tests/schema.sql` chỉ có các bảng tài khoản dùng cho test; file SQL chính thức là #13.
+
 ## Quy ước
 
 - Không commit `config.php` hay bất kỳ mật khẩu nào: repo này công khai.

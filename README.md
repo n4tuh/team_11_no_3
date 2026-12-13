@@ -45,6 +45,15 @@ API mẫu: `http://127.0.0.1:8000/app/controller/announcement.php` (cần có b�
 - Không commit `config.php` hay bất kỳ mật khẩu nào: repo này công khai.
 - `user_id` luôn lấy từ session; mọi truy vấn khách hàng, chăm sóc, đơn hàng đều lọc theo `user_id`.
 
+## Quy trình làm việc
+
+Chi tiết: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+1. Mỗi chức năng là một [issue](https://github.com/n4tuh/team_11_no_3/issues) đã giao sẵn cho người phụ trách, có nhãn vai trò A / B / C và mốc T2 / T4 / T5.
+2. Mỗi issue làm trên một nhánh riêng tạo từ `main` (`feature/<việc>`), không commit thẳng lên `main`.
+3. Xong thì mở Pull Request vào `main`, ghi `Closes #số-issue`, nhờ người review chéo duyệt rồi mới merge.
+4. Theo dõi tiến độ trên bảng [GitHub Projects](https://github.com/n4tuh/team_11_no_3/projects) và các [milestone](https://github.com/n4tuh/team_11_no_3/milestones).
+
 ## Phân công
 
 Chia theo **nhóm chức năng**: mỗi người làm trọn một mảng từ DB → PHP (`final-api`) → giao diện Vue (`final-frontend`).

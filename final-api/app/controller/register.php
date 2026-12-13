@@ -19,10 +19,6 @@ require_once __DIR__ . '/../model/registration.php';
 //   Bước XÁC NHẬN → HOÀN TẤT: kiểm tra lại, INSERT, gửi email kích hoạt.
 //   Giao diện giữ tệp avatar đã chọn ở trình duyệt và gửi lại ở bước này.
 
-const REGISTER_ACTIVATION_HOURS = 24;
-// Tài khoản chưa kích hoạt quá 1 ngày được coi là bỏ (batch sẽ xóa), cho phép đăng ký lại.
-const REGISTER_STALE_SECONDS = 86400;
-
 class RegisterController
 {
     private RegistrationModel $model;
@@ -51,7 +47,6 @@ class RegisterController
     public function register(array $input, ?array $avatar): void
     {
         $data = $this->validate($input, $avatar);
-        $now = time();
         $token = bin2hex(random_bytes(32));
         $avatarName = avatar_is_selected($avatar) ? avatar_save($avatar) : '';
         $oldAvatar = null;
@@ -62,7 +57,7 @@ class RegisterController
             // Kiểm tra lại "không trùng" ngay trước khi lưu, khóa dòng để 2 request cùng lúc không chen nhau.
             $existing = $this->model->findByEmail($data['email'], true);
             if ($existing !== null) {
-                if (!$this->isStale($existing, $now)) {
+                if ((int) $existing['stale'] !== 1) {
                     throw new ApiException(422, 'Vui lòng kiểm tra lại thông tin.', ['email' => 'Email đã được đăng ký.']);
                 }
                 $this->model->deleteUnactivated((int) $existing['id']);
@@ -74,8 +69,6 @@ class RegisterController
                 'name' => $data['name'],
                 'avatar' => $avatarName,
                 'activation_token' => $token,
-                'token_expired' => date('Y-m-d H:i:s', $now + REGISTER_ACTIVATION_HOURS * 3600),
-                'created' => date('Y-m-d H:i:s', $now),
             ]);
             $db->commit();
         } catch (Throwable $exception) {
@@ -127,17 +120,16 @@ class RegisterController
             $errors['email'] = 'Email không đúng định dạng.';
         } else {
             $existing = $this->model->findByEmail($email);
-            if ($existing !== null && !$this->isStale($existing, time())) {
+            // Email cũ chưa kích hoạt quá 1 ngày (batch chưa kịp xóa) thì không báo trùng.
+            if ($existing !== null && (int) $existing['stale'] !== 1) {
                 $errors['email'] = 'Email đã được đăng ký.';
             }
         }
 
         if ($password === '') {
             $errors['password'] = 'Hãy nhập mật khẩu.';
-        } elseif (mb_strlen($password, 'UTF-8') < 8 || mb_strlen($password, 'UTF-8') > 32) {
-            $errors['password'] = 'Mật khẩu từ 8 đến 32 ký tự.';
-        } elseif (!preg_match('/\p{L}/u', $password) || !preg_match('/\d/', $password)) {
-            $errors['password'] = 'Mật khẩu phải có cả chữ và số.';
+        } elseif (($passwordError = password_rule_error($password)) !== null) {
+            $errors['password'] = $passwordError;
         }
 
         if ($passwordConfirm === '') {
@@ -161,15 +153,6 @@ class RegisterController
             throw new ApiException(422, 'Vui lòng kiểm tra lại thông tin.', $errors);
         }
         return ['email' => $email, 'password' => $password, 'name' => $name];
-    }
-
-    /**
-     * Email đã có nhưng chưa kích hoạt và đăng ký quá 1 ngày (batch chưa kịp xóa).
-     */
-    private function isStale(array $user, int $now): bool
-    {
-        return (int) $user['status'] === 0
-            && strtotime((string) $user['created']) <= $now - REGISTER_STALE_SECONDS;
     }
 
     private function activationMail(string $name, string $token): string
@@ -199,9 +182,7 @@ class RegisterController
  */
 function activation_url(string $token): string
 {
-    $configFile = __DIR__ . '/../../config.php';
-    $config = is_file($configFile) ? (require $configFile) : [];
-    $base = rtrim((string) ($config['app']['frontend_url'] ?? 'http://localhost:5173'), '/');
+    $base = rtrim((string) (app_config('app')['frontend_url'] ?? 'http://localhost:5173'), '/');
     return $base . '/activate?token=' . urlencode($token);
 }
 
@@ -210,7 +191,8 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     api_init();
     require_method(['POST']);
     // Không cần đăng nhập; user đang đăng nhập thì giao diện chuyển sang Hồ sơ.
-    if (current_session_user() !== null) {
+    start_session();
+    if (isset($_SESSION['user'])) {
         throw new ApiException(409, 'Bạn đã đăng nhập. Chuyển sang màn hình Hồ sơ.');
     }
     $controller = new RegisterController(new RegistrationModel(db()));

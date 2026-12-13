@@ -18,11 +18,14 @@ class RegistrationModel
 
     /**
      * Tìm user theo email. $forUpdate = true thì khóa dòng (dùng trong transaction).
+     * stale = 1: chưa kích hoạt và đăng ký quá 1 ngày (batch chưa kịp xóa) → cho đăng ký lại.
+     * So sánh thời gian bằng NOW() của DB, giống batch và dữ liệu mẫu.
      */
     public function findByEmail(string $email, bool $forUpdate = false): ?array
     {
         $statement = $this->db->prepare(
-            'SELECT id, email, avatar, status, created FROM users WHERE email = :email'
+            'SELECT id, email, avatar, status, (status = 0 AND created <= NOW() - INTERVAL 1 DAY) AS stale '
+            . 'FROM users WHERE email = :email'
             . ($forUpdate ? ' FOR UPDATE' : '')
         );
         $statement->execute(['email' => $email]);
@@ -31,13 +34,13 @@ class RegistrationModel
     }
 
     /**
-     * Thêm user mới ở trạng thái chưa kích hoạt và trả về id.
+     * Thêm user mới ở trạng thái chưa kích hoạt (hạn kích hoạt = lúc đăng ký + 24 giờ) và trả về id.
      */
     public function create(array $data): int
     {
         $statement = $this->db->prepare(
             'INSERT INTO users (email, password, name, avatar, status, activation_token, token_expired, created, updated) '
-            . 'VALUES (:email, :password, :name, :avatar, 0, :token, :expired, :created, :updated)'
+            . 'VALUES (:email, :password, :name, :avatar, 0, :token, NOW() + INTERVAL 24 HOUR, NOW(), NOW())'
         );
         $statement->execute([
             'email' => $data['email'],
@@ -45,9 +48,6 @@ class RegistrationModel
             'name' => $data['name'],
             'avatar' => $data['avatar'],
             'token' => $data['activation_token'],
-            'expired' => $data['token_expired'],
-            'created' => $data['created'],
-            'updated' => $data['created'],
         ]);
         return (int) $this->db->lastInsertId();
     }

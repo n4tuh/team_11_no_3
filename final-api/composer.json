@@ -1,0 +1,9 @@
+{
+    "name": "team11/final-api",
+    "description": "CRM API (No3)",
+    "type": "project",
+    "require": {
+        "php": ">=8.1",
+        "phpmailer/phpmailer": "^6.9"
+    }
+}

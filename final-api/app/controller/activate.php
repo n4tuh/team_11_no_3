@@ -12,7 +12,7 @@ require_once __DIR__ . '/../model/activation.php';
 //   POST /app/controller/activate.php   body JSON: {"token": "..."}
 // Dùng POST (không dùng GET) để trình quét link của hộp thư không tự kích hoạt thay user.
 //
-// Kết quả (data.result để giao diện chọn link hiển thị):
+// Kết quả (khóa "result" nằm trong data khi thành công, trong errors khi lỗi; giao diện dùng nó để chọn link):
 //   200 success  "Kích hoạt tài khoản thành công. Bạn có thể đăng nhập."      + link Đăng nhập
 //   400 invalid  "Liên kết kích hoạt không hợp lệ hoặc đã được sử dụng."
 //   410 expired  "Liên kết kích hoạt đã hết hạn. Vui lòng đăng ký lại."        + link Đăng ký

@@ -69,8 +69,10 @@ function start_server(array $extraConfig = [], array $extraFiles = []): string
         file_put_contents($root . '/' . $path, $source);
     }
 
+    // OPcache off: some tests rewrite config.php while the server runs, and a cached
+    // copy (revalidated only every 2 s) would make them pass or fail by timing.
     $log = $root . '/server.log';
-    $cmd = sprintf('php -S 127.0.0.1:%d -t %s > %s 2>&1 & echo $!', TEST_PORT, escapeshellarg($root), escapeshellarg($log));
+    $cmd = sprintf('php -d opcache.enable=0 -S 127.0.0.1:%d -t %s > %s 2>&1 & echo $!', TEST_PORT, escapeshellarg($root), escapeshellarg($log));
     $pid = (int) shell_exec($cmd);
     register_shutdown_function(function () use ($pid, $root): void {
         posix_kill($pid, SIGTERM);

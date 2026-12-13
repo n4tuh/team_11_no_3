@@ -4,7 +4,8 @@
 // Khi #23 có src/services/api.js thì có thể thay hàm request() bên dưới bằng hàm dùng chung.
 import { onMounted, reactive, ref } from 'vue'
 
-const API_BASE = (import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8000').replace(/\/$/, '')
+// Cùng tên máy với Vite (localhost) để trình duyệt gửi cookie session SameSite=Lax (xem README, mục API đăng nhập).
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
 const PROFILE_URL = `${API_BASE}/app/controller/profile.php`
 const AVATAR_TYPES = ['jpg', 'jpeg', 'png', 'gif']
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024

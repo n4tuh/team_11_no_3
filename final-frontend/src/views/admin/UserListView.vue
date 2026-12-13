@@ -1,10 +1,11 @@
 <script setup>
 // [Admin] Quản lý user > tìm kiếm (No2).
 // Quyền thật kiểm tra ở API (admin_user.php gọi require_admin()); màn hình này chỉ hiển thị.
+// Mặc định localhost:8000 (không dùng 127.0.0.1): cookie SameSite=Lax chỉ được gửi khi Vue (localhost:5173) và API cùng site.
 // Khi khung final-frontend (#23) có src/services/api.js thì thay hàm request() bên dưới bằng api.js.
 import { onMounted, reactive, ref } from 'vue'
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
 const ENDPOINT = `${API_BASE}/app/controller/admin_user.php`
 
 const STATUS_LABELS = { 0: 'Chưa kích hoạt', 1: 'Hoạt động', 2: 'Bị khóa' }

@@ -32,19 +32,6 @@ function profile_validate_name(mixed $value, array &$errors): string
     return $name;
 }
 
-/** Kiểm tra mật khẩu mới theo đặc tả: 8–32 ký tự, có cả chữ và số. Trả về câu lỗi hoặc null. */
-function profile_password_rule_error(string $password): ?string
-{
-    $length = mb_strlen($password, 'UTF-8');
-    if ($length < 8 || $length > 32) {
-        return 'Mật khẩu từ 8 đến 32 ký tự.';
-    }
-    if (!preg_match('/\p{L}/u', $password) || !preg_match('/\d/', $password)) {
-        return 'Mật khẩu phải có cả chữ và số.';
-    }
-    return null;
-}
-
 class ProfileController
 {
     private ProfileModel $model;
@@ -60,7 +47,7 @@ class ProfileController
     {
         $profile = $this->model->find($this->userId);
         if ($profile === null) {
-            throw new ApiException(401, 'Bạn chưa đăng nhập.');
+            throw new ApiException(401, 'Vui lòng đăng nhập.');
         }
         $profile['avatar_url'] = profile_avatar_url($profile['avatar']);
         return $profile;
@@ -99,7 +86,7 @@ class ProfileController
             if ($newAvatar !== null) {
                 avatar_delete($newAvatar);
             }
-            throw new ApiException(401, 'Bạn chưa đăng nhập.');
+            throw new ApiException(401, 'Vui lòng đăng nhập.');
         }
         if ($newAvatar !== null && $old['avatar'] !== $newAvatar) {
             avatar_delete($old['avatar']);
@@ -126,7 +113,7 @@ class ProfileController
         $errors = [];
         $hash = $this->model->passwordHash($this->userId);
         if ($hash === null) {
-            throw new ApiException(401, 'Bạn chưa đăng nhập.');
+            throw new ApiException(401, 'Vui lòng đăng nhập.');
         }
 
         if ($current === '') {
@@ -137,7 +124,7 @@ class ProfileController
 
         if ($new === '') {
             $errors['new_password'] = 'Hãy nhập mật khẩu mới.';
-        } elseif (($rule = profile_password_rule_error($new)) !== null) {
+        } elseif (($rule = password_rule_error($new)) !== null) {
             $errors['new_password'] = $rule;
         } elseif (password_verify($new, $hash)) {
             $errors['new_password'] = 'Mật khẩu mới phải khác mật khẩu hiện tại.';

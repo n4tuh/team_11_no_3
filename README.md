@@ -83,6 +83,17 @@ if (!send_mail($email, '[Quản lý khách hàng (CRM)] Kích hoạt tài khoả
   3. Điền `username`, `from_email` = địa chỉ Gmail, `password` = mật khẩu ứng dụng; giữ `host` `smtp.gmail.com`, `port` 587, `encryption` `tls`.
 - Chưa có tài khoản SMTP: đặt `'driver' => 'file'`, mỗi email được lưu thành tệp `.eml` trong `final-api/storage/mail/` (mở bằng trình đọc mail hoặc trình soạn thảo). **Chỉ dùng khi phát triển.**
 
+## API đăng nhập (`app/controller/login.php`)
+
+| Method | Body (JSON) | Kết quả |
+|---|---|---|
+| `POST` | `{"login_id": "...", "password": "..."}` | Đăng nhập. User nhập email, admin nhập `login_id`. 200 + thông tin session; 422 lỗi validate (`errors.login_id`, `errors.password`); 401 sai tài khoản / mật khẩu; 403 chưa kích hoạt / bị khóa |
+| `GET` | | Người đang đăng nhập (`role`, `id`, `name` / `login_id`, `email`, `avatar`, `login_at`) cho header và router Vue; 401 nếu chưa đăng nhập |
+| `DELETE` | | Đăng xuất |
+
+- `admins.password` lưu bằng `password_hash()` (bcrypt 60 ký tự, vừa cột `varchar(64)`), kiểm tra bằng `password_verify()` giống bảng `users`.
+- Cookie session có `SameSite=Lax`: khi chạy Vue ở `http://localhost:5173`, gọi API bằng **cùng tên máy** `localhost` (chạy `php -S localhost:8000`, base URL `http://localhost:8000`) hoặc qua proxy của Vite; trộn `localhost` với `127.0.0.1` thì trình duyệt không gửi cookie.
+
 ## Kiểm thử tự động
 
 Cần MySQL / MariaDB. Các test tạo lại bảng trong DB **riêng cho test** (mặc định `final_course_test`, mọi bảng trong đó bị xóa), không đụng DB thật:
@@ -91,6 +102,7 @@ Cần MySQL / MariaDB. Các test tạo lại bảng trong DB **riêng cho test**
 cd final-api
 TEST_DB_USER=root TEST_DB_PASS= php tests/test_auth.php
 php tests/test_mail.php        # không cần DB, dùng SMTP giả lập tests/smtp_sink.php
+TEST_DB_USER=root TEST_DB_PASS= php tests/test_login.php
 ```
 
 Biến môi trường: `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_NAME`, `TEST_DB_USER`, `TEST_DB_PASS`. `tests/schema.sql` chỉ có các bảng tài khoản dùng cho test; file SQL chính thức là #13.

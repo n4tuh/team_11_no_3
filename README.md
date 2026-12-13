@@ -32,7 +32,13 @@ Giao diện Vue (`final-frontend`) và file SQL tạo bảng chưa có, sẽ b�
    cp config.example.php config.php
    ```
 
-3. Chạy server:
+3. Cài thư viện gửi email (PHPMailer) bằng [Composer](https://getcomposer.org/):
+
+   ```
+   composer install
+   ```
+
+4. Chạy server:
 
    ```
    php -S 127.0.0.1:8000
@@ -59,6 +65,24 @@ require_admin();              // API của admin: 401 chưa đăng nhập, 403 n
 - `$_SESSION['user']` gồm `id`, `email`, `name`, `avatar`, `role` (= `'user'`), `login_at` (`Y-m-d H:i:s`); `$_SESSION['admin']` gồm `id`, `login_id`, `role` (= `'admin'`), `login_at`. Mỗi session chỉ giữ một vai trò.
 - Hàm khác: `start_session()`, `login_session($role, $data)`, `destroy_session()`, `password_rule_error($password)` (quy tắc mật khẩu 8–32 ký tự, có chữ và số; trả câu báo lỗi hoặc `null`).
 
+## Gửi email (`app/common/mail.php`)
+
+```php
+require_once __DIR__ . '/../common/mail.php';
+
+if (!send_mail($email, '[Quản lý khách hàng (CRM)] Kích hoạt tài khoản', $body)) {
+    // Gửi lỗi: chi tiết đã ghi vào error_log(), chỉ báo câu chung cho người dùng
+}
+```
+
+- `send_mail(string $to, string $subject, string $body): bool` gửi email văn bản thuần, UTF-8 (tiêu đề và nội dung tiếng Việt). Gửi lỗi thì trả `false`, không ném exception, không in lỗi ra màn hình, không ghi nội dung email vào log.
+- `app_config('mail')`, `app_config('app')` đọc một mục trong `config.php` (vd `app_config('app')['frontend_url']` để tạo link trong email).
+- Cấu hình ở mục `mail` của `config.php` (mẫu trong `config.example.php`). Với Gmail:
+  1. Bật xác minh 2 bước cho tài khoản Google.
+  2. Tạo **Mật khẩu ứng dụng** (App Password, 16 ký tự) tại https://myaccount.google.com/apppasswords.
+  3. Điền `username`, `from_email` = địa chỉ Gmail, `password` = mật khẩu ứng dụng; giữ `host` `smtp.gmail.com`, `port` 587, `encryption` `tls`.
+- Chưa có tài khoản SMTP: đặt `'driver' => 'file'`, mỗi email được lưu thành tệp `.eml` trong `final-api/storage/mail/` (mở bằng trình đọc mail hoặc trình soạn thảo). **Chỉ dùng khi phát triển.**
+
 ## Kiểm thử tự động
 
 Cần MySQL / MariaDB. Các test tạo lại bảng trong DB **riêng cho test** (mặc định `final_course_test`, mọi bảng trong đó bị xóa), không đụng DB thật:
@@ -66,6 +90,7 @@ Cần MySQL / MariaDB. Các test tạo lại bảng trong DB **riêng cho test**
 ```
 cd final-api
 TEST_DB_USER=root TEST_DB_PASS= php tests/test_auth.php
+php tests/test_mail.php        # không cần DB, dùng SMTP giả lập tests/smtp_sink.php
 ```
 
 Biến môi trường: `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_NAME`, `TEST_DB_USER`, `TEST_DB_PASS`. `tests/schema.sql` chỉ có các bảng tài khoản dùng cho test; file SQL chính thức là #13.

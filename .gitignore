@@ -19,3 +19,6 @@ dist/
 Thumbs.db
 .idea/
 .vscode/
+
+# Email lưu ra tệp khi mail.driver = file (chỉ dùng khi phát triển)
+/final-api/storage/

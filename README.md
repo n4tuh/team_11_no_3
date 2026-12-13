@@ -40,6 +40,22 @@ Giao diện Vue (`final-frontend`) và file SQL tạo bảng chưa có, sẽ b�
 
 API mẫu: `http://127.0.0.1:8000/app/controller/announcement.php` (cần có bảng `announcements`).
 
+## Batch xóa user chưa kích hoạt
+
+`final-api/batch/delete_inactive_users.php` xóa các user `status = 0` đăng ký quá 1 ngày (kèm tệp avatar), ghi 1 dòng mỗi lần chạy vào `final-api/batch/log/delete_inactive_users.log` (`Y-m-d H:i:s  deleted N users` hoặc `... ERROR ...`). Chỉ chạy bằng PHP CLI; gọi qua trình duyệt trả 403. Lỗi DB thì rollback và thoát với mã 1.
+
+Chạy tay: `php final-api/batch/delete_inactive_users.php`
+
+Đặt lịch mỗi giờ, phút 0:
+
+- Linux: `crontab -e` rồi thêm dòng
+  ```
+  0 * * * * php /duong-dan/final-api/batch/delete_inactive_users.php
+  ```
+- Windows / XAMPP: Task Scheduler → Create Basic Task → Trigger Daily, sau đó mở Properties → Triggers → Edit, chọn **Repeat task every 1 hour** trong **Indefinitely**; Action **Start a program**: `C:\xampp\php\php.exe`, Arguments: `C:\xampp\htdocs\final-api\batch\delete_inactive_users.php`.
+
+Test: `cd final-api && TEST_DB_USER=root TEST_DB_PASS= php tests/test_batch.php` (dùng DB riêng `final_course_test`).
+
 ## Quy ước
 
 - Không commit `config.php` hay bất kỳ mật khẩu nào: repo này công khai.

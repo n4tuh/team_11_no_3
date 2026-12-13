@@ -61,12 +61,12 @@ Chia theo **nhóm chức năng**: mỗi người làm trọn một mảng từ D
 
 ### Tổng hợp
 
-| Thành viên | Vai trò | Bắt buộc | Nâng cao | Tổng | File dùng chung phụ trách |
-|---|---|---|---|---|---|
-| **Nguyễn Thanh Hùng** | A — Tài khoản & phân quyền (nhóm trưởng) | 10 | 1 | 11 | `auth.php`, `mail.php` |
-| **Phan Vũ Tuấn Anh** | B — Khách hàng & nhắc việc | 9 | 4 | 13 | File SQL tạo bảng + dữ liệu mẫu |
-| **Phạm Duy Hải** | C — Chăm sóc, đơn hàng & báo cáo | 9 | 2 | 11 | `src/services/api.js`, header Vue (avatar + menu) + router, `upload.php` |
-| | **Cả nhóm** | **28** | **7** | **35** | |
+| Thành viên | GitHub | Vai trò | Bắt buộc | Nâng cao | Tổng | File dùng chung phụ trách |
+|---|---|---|---|---|---|---|
+| **Nguyễn Thanh Hùng** | `n4tuh` | A — Tài khoản & phân quyền (nhóm trưởng) | 10 | 1 | 11 | `auth.php`, `mail.php` |
+| **Phan Vũ Tuấn Anh** | `PhanLab` | B — Khách hàng & nhắc việc | 9 | 4 | 13 | File SQL tạo bảng + dữ liệu mẫu |
+| **Phạm Duy Hải** | `Duyhai2005` | C — Chăm sóc, đơn hàng & báo cáo | 9 | 2 | 11 | `src/services/api.js`, header Vue (avatar + menu) + router, `upload.php` |
+| | | **Cả nhóm** | **28** | **7** | **35** | |
 
 Phần Bắt buộc lệch nhau tối đa 1 điểm. So với bảng gợi ý trong `assigne_list.md`, mục **Nhắc việc trên trang chủ (user)** chuyển từ C sang B để cân phần Bắt buộc (gợi ý gốc là 10 / 8 / 10). Phần việc chung được chia cho cả 3 người để không ai chỉ làm màn hình.
 

@@ -44,3 +44,106 @@ API mẫu: `http://127.0.0.1:8000/app/controller/announcement.php` (cần có b�
 
 - Không commit `config.php` hay bất kỳ mật khẩu nào: repo này công khai.
 - `user_id` luôn lấy từ session; mọi truy vấn khách hàng, chăm sóc, đơn hàng đều lọc theo `user_id`.
+
+## Phân công
+
+Chia theo **nhóm chức năng**: mỗi người làm trọn một mảng từ DB → PHP (`final-api`) → giao diện Vue (`final-frontend`).
+Điểm khối lượng: Dễ = 1 · Vừa = 2 · Khó = 3. **BB** = Bắt buộc, **NC** = Nâng cao (chỉ làm sau khi BB của mình đã xong và đã ghép vào nhánh chung).
+
+### Tổng hợp
+
+| Thành viên | Vai trò | Bắt buộc | Nâng cao | Tổng | File dùng chung phụ trách |
+|---|---|---|---|---|---|
+| **Nguyễn Thanh Hùng** | A — Tài khoản & phân quyền (nhóm trưởng) | 10 | 1 | 11 | `auth.php`, `mail.php` |
+| **Phan Vũ Tuấn Anh** | B — Khách hàng & nhắc việc | 9 | 4 | 13 | File SQL tạo bảng + dữ liệu mẫu |
+| **Phạm Duy Hải** | C — Chăm sóc, đơn hàng & báo cáo | 9 | 2 | 11 | `src/services/api.js`, header Vue (avatar + menu) + router, `upload.php` |
+| | **Cả nhóm** | **28** | **7** | **35** | |
+
+Phần Bắt buộc lệch nhau tối đa 1 điểm. So với bảng gợi ý trong `assigne_list.md`, mục **Nhắc việc trên trang chủ (user)** chuyển từ C sang B để cân phần Bắt buộc (gợi ý gốc là 10 / 8 / 10). Phần việc chung được chia cho cả 3 người để không ai chỉ làm màn hình.
+
+---
+
+### 1. Nguyễn Thanh Hùng — A: Tài khoản & phân quyền
+
+| Màn hình / việc | BB | NC | Mốc nộp |
+|---|---|---|---|
+| No1 Login + Home (đăng nhập gộp admin / user, 2 trang chủ, khối quên mật khẩu) | 3 | | T2: đăng nhập/đăng xuất, quyền, khung trang chủ; T4: quên mật khẩu |
+| No2 [Admin] Quản lý user (tìm kiếm, khóa / mở khóa / xóa / reset mật khẩu + email) | 2 | | T4 |
+| No3 [User] Đăng ký + email kích hoạt (nhập → xác nhận → hoàn tất) | 2 | | T4 |
+| No4 [User] Kích hoạt email (token 1 lần, hạn 24 giờ) | 1 | | T4 |
+| No5 [User] Hồ sơ (tên, avatar, đổi mật khẩu) | 2 | | T5 |
+| *BATCH xóa user chưa kích hoạt (cron)* | | 1 | NC: T5 (tùy chọn) |
+| **Cộng** | **10** | **1** | |
+
+Việc chung:
+- `auth.php`: kiểm tra quyền admin / user, lấy `user_id` từ session, đọc lại `status` mỗi request (bị khóa thì hủy session). **Phải xong sớm nhất (T2)** vì mọi màn hình nghiệp vụ đều cần.
+- `mail.php`: hàm gửi email thật (kích hoạt, reset mật khẩu). Xong trước T4.
+- Ghép code các nhánh, quản lý repo.
+
+### 2. Phan Vũ Tuấn Anh — B: Khách hàng & nhắc việc
+
+| Màn hình / việc | BB | NC | Mốc nộp |
+|---|---|---|---|
+| No6 [User] Khách hàng > tìm kiếm (lọc lead / cần chăm sóc, số đơn + doanh thu) — **NC:** Export CSV | 2 | 1 | BB: T2 danh sách/tìm kiếm cơ bản; T4 đủ bộ lọc và số liệu; NC: T5 |
+| No7 [User] Khách hàng > Đăng ký (mã tự sinh theo user trong transaction, kiểm tra trùng email / sđt trong phạm vi user) | 2 | | T4 |
+| No8 [User] Khách hàng > Sửa (đổi phân loại lead / khách hàng) | 2 | | T4 |
+| No9 [User] Khách hàng > Chi tiết: trang + thông tin, thẻ số liệu, bảng đơn hàng của khách | 2 | | T4 |
+| Nhắc việc trên trang chủ (user): khách cần chăm sóc (`next_contact_at`), đơn còn nợ | 1 | | T5 |
+| *No10 [User] Khách hàng > Import CSV (kiểm tra từng dòng, trùng trong tệp / DB, transaction)* | | 3 | NC: T5 (tùy chọn) |
+| **Cộng** | **9** | **4** | |
+
+Việc chung:
+- File SQL tạo đủ 5 bảng (`admins`, `users`, `customers`, `customer_activities`, `orders`) + dữ liệu mẫu: **ít nhất 2 user**, mỗi user vài chục khách hàng và đơn hàng trải trên 12 tháng, đủ 4 trạng thái thanh toán, có lead / khách hàng, có hẹn chăm sóc quá hạn. **Nộp trong 1–2 buổi làm chung đầu tiên** để Hùng và Hải test độc lập.
+
+### 3. Phạm Duy Hải — C: Chăm sóc, đơn hàng & báo cáo
+
+| Màn hình / việc | BB | NC | Mốc nộp |
+|---|---|---|---|
+| No9 [User] Khách hàng > Chi tiết: khối lịch sử chăm sóc (thêm / xóa, cập nhật `customers.next_contact_at`) — **NC:** popup | 1 | 1 | BB: T4; NC: T5 |
+| No11 [User] Đơn hàng > tìm kiếm (dòng tổng: doanh thu, đã thu, còn phải thu) | 2 | | T2 danh sách/tìm kiếm cơ bản; T4 đủ bộ lọc và dòng tổng |
+| No12 [User] Đơn hàng > Đăng ký (mã DH + 6 số, thành tiền server tính, trạng thái thanh toán, tự chuyển lead → khách hàng) | 2 | | T4 |
+| No13 [User] Đơn hàng > Sửa | 2 | | T4 |
+| No14 [User] Báo cáo (thẻ số liệu, bảng theo tháng — tháng trống trả 0, top 5 khách hàng; API JSON) — **NC:** 4 biểu đồ Chart.js | 2 | 1 | BB: T5; NC: T5 |
+| **Cộng** | **9** | **2** | |
+
+Việc chung:
+- `src/services/api.js`: lớp gọi API phía Vue (base URL, gửi cookie session, xử lý lỗi JSON chung).
+- Header Vue (avatar + menu con) và router khung cho 2 vai trò.
+- `upload.php`: hàm upload ảnh (Hùng dùng cho avatar).
+
+---
+
+### Việc làm chung (1–2 buổi đầu, cả nhóm)
+
+- Cài môi trường: PHP 8.6.x, Vue 3.5.x, Node.js 26.x LTS, MySQL; chạy được `final-api` theo README.
+- Dùng bộ khung `final-api` có sẵn (`db.php`, `api.php`, `common.php`, API mẫu `announcement`), **không viết lại**.
+- Tạo `final-frontend` (Vue 3) chung một lần, mỗi người thêm view của mình vào.
+- Thống nhất tên trường, tên API và quy ước: `user_id` luôn lấy từ session, mọi truy vấn khách hàng / chăm sóc / đơn hàng đều lọc theo `user_id`.
+- Mỗi người làm trên nhánh riêng, ghép vào nhánh chung qua Pull Request.
+
+### Phụ thuộc giữa các thành viên
+
+- **Hùng → mọi người:** đăng nhập + `auth.php` ở T2; `mail.php` ở T4.
+- **Tuấn Anh → Hải:** bảng `customers` + dữ liệu mẫu trước (Hải cần cho đơn hàng, chăm sóc, báo cáo).
+- **No9 Chi tiết khách hàng làm chung:** Tuấn Anh làm trang + thông tin + đơn hàng, Hải gắn khối lịch sử chăm sóc vào. Thống nhất trước vị trí khối và tên component.
+- **Nhắc việc trang chủ:** nằm trên trang chủ của Hùng, do Tuấn Anh làm (dùng `customers.next_contact_at` và `orders`).
+- **Hải → Tuấn Anh:** hàm chuyển lead → khách hàng khi tạo / sửa đơn dùng chung với màn hình Sửa khách hàng; thống nhất cách cập nhật `converted_at`.
+
+### Tiến độ
+
+| Mốc | Hùng | Tuấn Anh | Hải |
+|---|---|---|---|
+| **T2** (cuối tuần 2, ~20%) | Đăng nhập/đăng xuất, quyền phía server, khung 2 trang chủ, `auth.php` | SQL + dữ liệu mẫu, Khách hàng > tìm kiếm cơ bản | `api.js`, header + router Vue, Đơn hàng > tìm kiếm cơ bản |
+| **T4** (cuối tuần 4, +55%) | Quản lý user, đăng ký + kích hoạt, quên/reset mật khẩu, email thật | Khách hàng: đủ bộ lọc, đăng ký, sửa, chi tiết | Đơn hàng: đủ lọc + dòng tổng, đăng ký, sửa; lịch sử chăm sóc |
+| **T5** (cuối tuần 5, ~25%) | Hồ sơ; NC: batch | Nhắc việc trang chủ; NC: Export / Import CSV | Báo cáo; NC: biểu đồ, popup |
+
+Hồ sơ nộp T5 (chia đều): Hùng — hướng dẫn cài/chạy + tài khoản demo; Tuấn Anh — SQL/dữ liệu mẫu cuối + checklist BB/NC; Hải — kết quả kiểm thử. Báo cáo cuối kỳ mỗi người viết phần mình, Hùng tổng hợp.
+
+### Review chéo
+
+- Hùng review phần của Hải · Tuấn Anh review phần của Hùng · Hải review phần của Tuấn Anh.
+- Bắt buộc với No3 (chống IDOR): đăng nhập user thứ 2, sửa ID trên URL / request (chi tiết, sửa, xóa khách hàng / đơn hàng, API chăm sóc, báo cáo) — phải không xem / sửa / xóa được dữ liệu của user khác.
+
+### Nghiệm thu T5
+
+Luồng khách hàng → đơn hàng → chăm sóc → báo cáo / nhắc việc; dùng 2 user đổi ID để thử tách dữ liệu và đối chiếu thành tiền, đã thu, còn nợ, báo cáo với SQL mẫu.

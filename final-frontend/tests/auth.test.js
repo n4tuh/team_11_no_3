@@ -1,127 +1,127 @@
-import { describe, expect, it, vi } from 'vitest'
-import { createSessionStore } from '../src/services/auth.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../src/services/api.js'
+import { session } from '../src/services/session.js'
+import { ensureSession, login, logout, updateProfile } from '../src/services/auth.js'
 
-const user = { id: 7, role: 'user', email: 'lan@example.test', name: 'Lan', avatar: '', login_at: '2026-12-21 10:20:30' }
+vi.mock('../src/services/api.js', () => ({ api: vi.fn() }))
 
-function ok(data) {
-  return { ok: true, status: 200, body: { success: true, message: 'OK', data, errors: {} } }
+function user() {
+  return { id: 7, role: 'user', name: 'Lan', avatar: '', login_at: '2026-12-21 10:20:30' }
 }
 
-function unauthorized() {
-  return { ok: false, status: 401, body: { success: false, message: 'Login required', data: null, errors: {} } }
+function result(status, data, errors = {}) {
+  const success = status === 200
+  return { ok: success, status: status, body: { success: success, message: 'Server message', data: data, errors: errors } }
 }
 
-describe('session store', () => {
-  it('shares one bootstrap request and records the session', async () => {
+beforeEach(() => {
+  api.mockReset()
+  session.user = null
+  session.loaded = false
+  session.version = 0
+})
+
+describe('shared session', () => {
+  it('shares one bootstrap request and caches the session', async () => {
     let resolveRequest
-    const request = vi.fn(() => new Promise((resolve) => { resolveRequest = resolve }))
-    const store = createSessionStore(request)
+    api.mockReturnValueOnce(new Promise((resolve) => { resolveRequest = resolve }))
 
-    const first = store.ensureSession()
-    const second = store.ensureSession()
-    await Promise.resolve()
-    expect(request).toHaveBeenCalledOnce()
+    const first = ensureSession()
+    const second = ensureSession()
+    expect(api).toHaveBeenCalledOnce()
 
-    resolveRequest(ok(user))
-    await expect(first).resolves.toEqual(user)
-    await expect(second).resolves.toEqual(user)
-    expect(store.state.status).toBe('authenticated')
+    resolveRequest(result(200, user()))
+    await expect(first).resolves.toEqual(user())
+    await expect(second).resolves.toEqual(user())
+    expect(session.loaded).toBe(true)
+    await ensureSession()
+    expect(api).toHaveBeenCalledOnce()
   })
 
-  it('treats an anonymous bootstrap as a normal login page state', async () => {
-    const store = createSessionStore(vi.fn().mockResolvedValue(unauthorized()))
+  it('treats a bootstrap 401 as an anonymous session', async () => {
+    api.mockResolvedValueOnce(result(401, null))
 
-    await expect(store.ensureSession()).resolves.toBeNull()
-    expect(store.state.status).toBe('anonymous')
+    await expect(ensureSession()).resolves.toBeNull()
+
+    expect(session.loaded).toBe(true)
+    expect(api).toHaveBeenCalledWith('/app/controller/login.php', { redirectOnUnauthorized: false })
   })
 
-  it('preserves a failed login result and field errors', async () => {
-    const request = vi.fn()
-      .mockResolvedValueOnce(unauthorized())
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 422,
-        body: { success: false, message: 'Check fields', data: null, errors: { login_id: 'Required' } },
-      })
-    const store = createSessionStore(request)
+  it('allows retry after a bootstrap error', async () => {
+    api.mockRejectedValueOnce(new Error('Offline'))
+    await expect(ensureSession()).rejects.toThrow('Offline')
+    expect(session.loaded).toBe(false)
 
-    const result = await store.login({ login_id: '', password: '' })
-
-    expect(result.body.errors).toEqual({ login_id: 'Required' })
-    expect(store.state.status).toBe('anonymous')
-    expect(store.state.user).toBeNull()
+    api.mockResolvedValueOnce(result(200, user()))
+    await expect(ensureSession()).resolves.toEqual(user())
   })
 
-  it('keeps a wrong-password 401 on the login form and opts out of global redirection', async () => {
-    const request = vi.fn()
-      .mockResolvedValueOnce(unauthorized())
-      .mockResolvedValueOnce(unauthorized())
-    const store = createSessionStore(request)
+  it('sets the shared session after successful login', async () => {
+    api.mockResolvedValueOnce(result(200, user()))
 
-    const result = await store.login({ login_id: 'lan@example.test', password: 'wrong' })
+    const response = await login({ login_id: 'lan@example.test', password: 'test-password' })
 
-    expect(result.status).toBe(401)
-    expect(request.mock.calls[1][1]).toMatchObject({ method: 'POST', redirectOnUnauthorized: false })
-    expect(store.state.status).toBe('anonymous')
-    expect(store.state.user).toBeNull()
+    expect(response.ok).toBe(true)
+    expect(session.user).toEqual(user())
+    expect(session.loaded).toBe(true)
+    expect(api).toHaveBeenCalledWith('/app/controller/login.php', {
+      method: 'POST',
+      body: { login_id: 'lan@example.test', password: 'test-password' },
+      redirectOnUnauthorized: false,
+    })
+  })
+
+  it('returns wrong-password and field errors to the login form', async () => {
+    api.mockResolvedValueOnce(result(401, null))
+    expect((await login({})).status).toBe(401)
+    expect(session.user).toBeNull()
+
+    api.mockResolvedValueOnce(result(422, null, { login_id: 'Required' }))
+    const response = await login({})
+    expect(response.body.errors).toEqual({ login_id: 'Required' })
+    expect(session.user).toBeNull()
   })
 
   it('does not restore a late bootstrap response after logout', async () => {
     let resolveCurrent
-    const request = vi.fn((_path, options) => options.method === 'GET'
-      ? new Promise((resolve) => { resolveCurrent = resolve })
-      : Promise.resolve(ok(null)))
-    const store = createSessionStore(request)
+    api.mockImplementation((_path, options) => {
+      if (options.method === 'DELETE') return Promise.resolve(result(200, null))
+      return new Promise((resolve) => { resolveCurrent = resolve })
+    })
 
-    const bootstrap = store.ensureSession()
-    await Promise.resolve()
-    await store.logout()
-    resolveCurrent(ok(user))
-    await bootstrap
+    const pending = ensureSession()
+    await logout()
+    resolveCurrent(result(200, user()))
+    await pending
 
-    expect(store.state.status).toBe('anonymous')
-    expect(store.state.user).toBeNull()
+    expect(session.user).toBeNull()
+    expect(session.loaded).toBe(true)
   })
 
-  it('keeps login_at and role when the matching user updates their profile', () => {
-    const store = createSessionStore(vi.fn(), { user, status: 'authenticated' })
+  it('updates only profile fields belonging to the current user and session', () => {
+    session.user = user()
+    session.loaded = true
 
-    expect(store.updateProfile({
-      id: 7,
-      name: 'Lan mới',
-      avatar: 'new.png',
-      role: 'admin',
-      sessionVersion: store.state.version,
-    })).toBe(true)
-    expect(store.state.user).toMatchObject({ role: 'user', name: 'Lan mới', avatar: 'new.png', login_at: user.login_at })
-    expect(store.updateProfile({ id: 8, name: 'Người khác', sessionVersion: store.state.version })).toBe(false)
-    store.state.version += 1
-    expect(store.updateProfile({ id: 7, name: 'Cũ', sessionVersion: 0 })).toBe(false)
-    expect(store.state.user.name).toBe('Lan mới')
+    expect(updateProfile({ id: 7, name: 'Lan mới', avatar: 'new.png', role: 'admin' }, 0)).toBe(true)
+    expect(session.user).toMatchObject({
+      role: 'user', name: 'Lan mới', avatar: 'new.png', login_at: user().login_at,
+    })
+    expect(updateProfile({ id: 8, name: 'Người khác' }, 0)).toBe(false)
+    session.version += 1
+    expect(updateProfile({ id: 7, name: 'Dữ liệu cũ' }, 0)).toBe(false)
+    expect(session.user.name).toBe('Lan mới')
   })
 
-  it('ignores a stale unauthorized response and invalidates the current one', () => {
-    const store = createSessionStore(vi.fn(), { user, status: 'authenticated' })
-    const version = store.state.version
+  it('keeps the current session when logout fails', async () => {
+    session.user = user()
+    session.loaded = true
+    api.mockResolvedValueOnce(result(500, null))
 
-    expect(store.expire(version - 1)).toBe(false)
-    expect(store.state.user).toEqual(user)
-    expect(store.expire(version)).toBe(true)
-    expect(store.state.status).toBe('anonymous')
-    expect(store.state.user).toBeNull()
-  })
+    expect((await logout()).ok).toBe(false)
+    expect(session.user).toEqual(user())
 
-  it('preserves the current session when server logout fails', async () => {
-    const store = createSessionStore(vi.fn().mockResolvedValue({
-      ok: false,
-      status: 500,
-      body: { success: false, message: 'Server error', data: null, errors: {} },
-    }), { user, status: 'authenticated' })
-
-    const result = await store.logout()
-
-    expect(result.ok).toBe(false)
-    expect(store.state.user).toEqual(user)
-    expect(store.state.status).toBe('authenticated')
+    api.mockRejectedValueOnce(new Error('Offline'))
+    await expect(logout()).rejects.toThrow('Offline')
+    expect(session.user).toEqual(user())
   })
 })

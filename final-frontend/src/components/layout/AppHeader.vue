@@ -1,11 +1,10 @@
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { sessionStore } from '../../services/auth.js'
-import { sessionStoreKey } from '../../services/session-key.js'
+import { logout } from '../../services/auth.js'
+import { session } from '../../services/session.js'
 import { avatarUrl } from '../../utils/avatar.js'
 
-const store = inject(sessionStoreKey, sessionStore)
 const router = useRouter()
 const root = ref(null)
 const open = ref(false)
@@ -13,14 +12,19 @@ const busy = ref(false)
 const logoutError = ref('')
 const avatarFailed = ref(false)
 
-const user = computed(() => store.state.user)
-const displayName = computed(() => user.value?.role === 'admin'
-  ? user.value.login_id
-  : user.value?.name)
+const user = computed(() => session.user)
+const displayName = computed(() => {
+  if (!user.value) return ''
+  if (user.value.role === 'admin') return user.value.login_id
+  return user.value.name
+})
 const imageUrl = computed(() => avatarUrl(user.value))
-const loginAt = computed(() => user.value?.login_at?.slice(0, 16) || '')
+const loginAt = computed(() => {
+  if (!user.value || !user.value.login_at) return ''
+  return user.value.login_at.slice(0, 16)
+})
 
-watch([() => user.value?.id, imageUrl], () => { avatarFailed.value = false })
+watch(imageUrl, () => { avatarFailed.value = false })
 watch(() => router.currentRoute.value.fullPath, () => { open.value = false })
 
 function closeOnOutside(event) {
@@ -34,27 +38,21 @@ function onKeydown(event) {
 onMounted(() => {
   document.addEventListener('pointerdown', closeOnOutside)
   document.addEventListener('keydown', onKeydown)
-  window.addEventListener('user-updated', onUserUpdated)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', closeOnOutside)
   document.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('user-updated', onUserUpdated)
 })
-
-function onUserUpdated(event) {
-  store.updateProfile(event.detail)
-}
 
 async function signOut() {
   if (busy.value) return
   busy.value = true
   logoutError.value = ''
   try {
-    const result = await store.logout()
+    const result = await logout()
     if (!result.ok) {
-      logoutError.value = result.body?.message || 'Chưa thể đăng xuất. Hãy thử lại.'
+      logoutError.value = result.body.message
       return
     }
     open.value = false
@@ -69,7 +67,7 @@ async function signOut() {
 
 <template>
   <header class="app-header">
-    <RouterLink class="brand" :to="{ name: user?.role === 'admin' ? 'admin-home' : 'user-home' }">CRM Team 11</RouterLink>
+    <RouterLink class="brand" to="/">CRM Team 11</RouterLink>
     <div ref="root" class="account-menu">
       <button
         class="account-trigger"
@@ -94,7 +92,7 @@ async function signOut() {
 
       <div v-if="open" class="dropdown" role="menu">
         <p class="login-time">Đăng nhập: {{ loginAt || '—' }}</p>
-        <RouterLink v-if="user?.role === 'user'" :to="{ name: 'user-profile' }" role="menuitem">My Profile</RouterLink>
+        <RouterLink v-if="user && user.role === 'user'" :to="{ name: 'user-profile' }" role="menuitem">My Profile</RouterLink>
         <button type="button" role="menuitem" :disabled="busy" @click="signOut">
           {{ busy ? 'Đang đăng xuất…' : 'Logout' }}
         </button>

@@ -3,7 +3,8 @@
 // API: final-api/app/controller/profile.php (id luôn lấy từ session, không gửi id).
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { api } from '../../services/api.js'
-import { sessionStore } from '../../services/auth.js'
+import { updateProfile } from '../../services/auth.js'
+import { session } from '../../services/session.js'
 import { resolveApiUrl } from '../../utils/avatar.js'
 
 const PROFILE_URL = '/app/controller/profile.php'
@@ -31,32 +32,21 @@ function avatarSrc(url) {
 }
 
 function applyProfile(data, sessionVersion) {
-  const accepted = sessionStore.updateProfile({
-    id: data.id,
-    name: data.name,
-    avatar: data.avatar,
-    sessionVersion,
-  })
-  if (!accepted) return false
+  if (!updateProfile(data, sessionVersion)) return
 
   profile.email = data.email
   profile.name = data.name
   profile.avatar_url = data.avatar_url
   info.name = data.name
-  // Báo cho header (avatar + tên) cập nhật theo.
-  window.dispatchEvent(new CustomEvent('user-updated', {
-    detail: { ...data, sessionVersion },
-  }))
-  return true
 }
 
 async function load() {
-  const sessionVersion = sessionStore.state.version
+  const sessionVersion = session.version
   loading.value = true
   loadError.value = ''
   try {
     const { body } = await api(PROFILE_URL)
-    if (sessionVersion !== sessionStore.state.version) return
+    if (sessionVersion !== session.version) return
     if (body.success) {
       applyProfile(body.data, sessionVersion)
     } else {
@@ -82,7 +72,7 @@ function validateInfo() {
   const errors = {}
   const name = info.name.trim()
   if (name === '') errors.name = 'Hãy nhập tên hiển thị.'
-  else if ([...name].length > 50) errors.name = 'Không nhập quá 50 ký tự.'
+  else if (Array.from(name).length > 50) errors.name = 'Không nhập quá 50 ký tự.'
   if (info.file) {
     const ext = info.file.name.split('.').pop().toLowerCase()
     if (!AVATAR_TYPES.includes(ext)) errors.avatar = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.'
@@ -101,10 +91,10 @@ async function saveInfo() {
   if (info.file) form.append('avatar', info.file)
 
   info.saving = true
-  const sessionVersion = sessionStore.state.version
+  const sessionVersion = session.version
   try {
     const { body } = await api(PROFILE_URL, { method: 'POST', body: form })
-    if (sessionVersion !== sessionStore.state.version) return
+    if (sessionVersion !== session.version) return
     if (body.success) {
       applyProfile(body.data, sessionVersion)
       info.message = body.message
@@ -126,7 +116,7 @@ async function saveInfo() {
 function validatePassword() {
   const errors = {}
   if (pw.current_password === '') errors.current_password = 'Hãy nhập mật khẩu hiện tại.'
-  const len = [...pw.new_password].length
+  const len = Array.from(pw.new_password).length
   if (pw.new_password === '') errors.new_password = 'Hãy nhập mật khẩu mới.'
   else if (len < 8 || len > 32) errors.new_password = 'Mật khẩu từ 8 đến 32 ký tự.'
   else if (!/\p{L}/u.test(pw.new_password) || !/\d/.test(pw.new_password))
@@ -145,19 +135,18 @@ async function savePassword() {
   if (Object.keys(pw.errors).length) return
 
   pw.saving = true
-  const sessionVersion = sessionStore.state.version
+  const sessionVersion = session.version
   try {
     const { body } = await api(PROFILE_URL, {
       method: 'PUT',
       query: { action: 'password' },
-      headers: { 'Content-Type': 'application/json' },
       body: {
         current_password: pw.current_password,
         new_password: pw.new_password,
         new_password_confirm: pw.new_password_confirm,
       },
     })
-    if (sessionVersion !== sessionStore.state.version) return
+    if (sessionVersion !== session.version) return
     if (body.success) {
       pw.message = body.message
       pw.current_password = ''

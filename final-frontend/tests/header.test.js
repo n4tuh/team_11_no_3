@@ -1,29 +1,30 @@
 import { createApp, nextTick } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import AppHeader from '../src/components/layout/AppHeader.vue'
-import { createSessionStore } from '../src/services/auth.js'
-import { sessionStoreKey } from '../src/services/session-key.js'
+import { session } from '../src/services/session.js'
+import { updateProfile } from '../src/services/auth.js'
 import { createAppRouter } from '../src/router/index.js'
 
-const user = { id: 12, role: 'user', name: 'Lan', avatar: '', login_at: '2026-12-21 10:20:30' }
-const admin = { id: 13, role: 'admin', login_id: 'admin001', login_at: '2026-12-21 11:22:33' }
 const mounted = []
 
-async function mountHeader(person, request = vi.fn()) {
-  const store = createSessionStore(request, { user: person, status: 'authenticated' })
-  const router = createAppRouter(store, { history: createMemoryHistory() })
-  await router.push(person.role === 'admin' ? '/admin' : '/user')
+beforeEach(() => {
+  session.user = { id: 12, role: 'user', name: 'Lan', avatar: '', login_at: '2026-12-21 10:20:30' }
+  session.loaded = true
+  session.version = 0
+})
 
+async function mountHeader() {
+  const router = createAppRouter(createMemoryHistory())
+  await router.push('/')
   const host = document.createElement('div')
   document.body.append(host)
   const app = createApp(AppHeader)
-    .provide(sessionStoreKey, store)
-    .use(router)
+  app.use(router)
   app.mount(host)
   await nextTick()
-  mounted.push({ app, host })
-  return { host, store, router }
+  mounted.push({ app: app, host: host })
+  return { host: host, router: router }
 }
 
 afterEach(() => {
@@ -31,11 +32,24 @@ afterEach(() => {
     item.app.unmount()
     item.host.remove()
   }
+  vi.unstubAllGlobals()
 })
 
+function logoutResponse(status) {
+  const success = status === 200
+  return {
+    status: status,
+    ok: success,
+    json: async () => ({
+      success: success, message: 'Server message', data: null, errors: {},
+    }),
+  }
+}
+
 describe('AppHeader', () => {
-  it('shows the user profile link and closes the menu on an outside click', async () => {
-    const { host } = await mountHeader(user)
+  it('shows the user profile link and closes on outside click or Escape', async () => {
+    const page = await mountHeader()
+    const host = page.host
 
     host.querySelector('.account-trigger').click()
     await nextTick()
@@ -45,10 +59,18 @@ describe('AppHeader', () => {
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     await nextTick()
     expect(host.querySelector('[role="menu"]')).toBeNull()
+
+    host.querySelector('.account-trigger').click()
+    await nextTick()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(host.querySelector('[role="menu"]')).toBeNull()
   })
 
-  it('shows the admin login id and default avatar, without My Profile', async () => {
-    const { host } = await mountHeader(admin)
+  it('shows the admin login id and default avatar without My Profile', async () => {
+    session.user = { id: 13, role: 'admin', login_id: 'admin001', avatar: 'ignored.png' }
+    const page = await mountHeader()
+    const host = page.host
 
     expect(host.querySelector('.account-name').textContent).toBe('admin001')
     expect(host.querySelector('.account-avatar.default-avatar')).not.toBeNull()
@@ -57,46 +79,45 @@ describe('AppHeader', () => {
     expect(host.querySelector('[role="menu"]').textContent).not.toContain('My Profile')
   })
 
-  it('updates only the current user name and avatar from the profile event', async () => {
-    const { host, store } = await mountHeader(user)
+  it('updates the header directly from shared profile data and falls back when an image fails', async () => {
+    const page = await mountHeader()
+    const host = page.host
 
-    window.dispatchEvent(new CustomEvent('user-updated', {
-      detail: {
-        id: user.id,
-        name: 'Lan mới',
-        avatar: 'lan.png',
-        role: 'admin',
-        login_at: 'wrong',
-        sessionVersion: store.state.version,
-      },
-    }))
+    updateProfile({ id: 12, name: 'Lan mới', avatar: 'lan.png' }, session.version)
     await nextTick()
 
     expect(host.querySelector('.account-name').textContent).toBe('Lan mới')
-    expect(store.state.user).toMatchObject({ role: 'user', login_at: user.login_at, avatar: 'lan.png' })
-
-    window.dispatchEvent(new CustomEvent('user-updated', {
-      detail: { id: 99, name: 'Người khác', avatar: 'other.png', sessionVersion: store.state.version },
-    }))
-    expect(store.state.user.name).toBe('Lan mới')
+    expect(host.querySelector('img').src).toBe('http://localhost:8000/web/avatar/lan.png')
+    host.querySelector('img').dispatchEvent(new Event('error'))
+    await nextTick()
+    expect(host.querySelector('.account-avatar.default-avatar')).not.toBeNull()
   })
 
-  it('keeps the menu open and reports logout failure', async () => {
-    const request = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 500,
-      body: { success: false, message: 'Server error', data: null, errors: {} },
-    })
-    const { host, store } = await mountHeader(user, request)
-
+  it('keeps the current session and shows a failed logout', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(logoutResponse(500)))
+    const page = await mountHeader()
+    const host = page.host
     host.querySelector('.account-trigger').click()
     await nextTick()
     host.querySelector('[role="menu"] button').click()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    await nextTick()
 
-    expect(host.querySelector('[role="alert"]').textContent).toBe('Server error')
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="alert"]').textContent).toBe('Server message')
+    })
     expect(host.querySelector('[role="menu"]')).not.toBeNull()
-    expect(store.state.user).toEqual(user)
+    expect(session.user.id).toBe(12)
+  })
+
+  it('clears the session and goes to login after successful logout', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(logoutResponse(200)))
+    const page = await mountHeader()
+    page.host.querySelector('.account-trigger').click()
+    await nextTick()
+    page.host.querySelector('[role="menu"] button').click()
+
+    await vi.waitFor(() => {
+      expect(page.router.currentRoute.value.name).toBe('login')
+    })
+    expect(session.user).toBeNull()
   })
 })

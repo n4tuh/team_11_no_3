@@ -37,22 +37,32 @@ Thêm file view trong `src/views/<role>/`, import vào `src/router/index.js`, r�
 
 Vite dev tự trả `index.html` cho URL sâu. Nếu deploy production bằng web server, cấu hình các URL của ứng dụng không khớp file/tài nguyên tĩnh trả về `index.html` để Vue Router xử lý.
 
-`src/views/auth/LoginPlaceholderView.vue` là điểm gắn UI đăng nhập. Hùng có thể thay nội dung component, dùng `sessionStore.login()` và `homeRouteForRole(role)` từ `src/router/index.js`:
+`src/views/auth/LoginPlaceholderView.vue` là điểm gắn UI đăng nhập. Hùng có thể thay nội dung component, dùng hàm `login()` và `homeRouteForRole(role)`:
 
 ```js
-import { sessionStore } from '../../services/auth.js'
+import { useRouter } from 'vue-router'
+import { login } from '../../services/auth.js'
 import { homeRouteForRole } from '../../router/index.js'
 
-const result = await sessionStore.login({ login_id, password })
-if (result.ok) {
-  await router.replace(homeRouteForRole(result.body.data.role))
-} else {
-  errors.value = result.body.errors
-  message.value = result.body.message
+const router = useRouter()
+
+// Đặt trong hàm submit của form; các giá trị và ref lấy từ form đăng nhập.
+try {
+  const result = await login({ login_id, password })
+  if (result.ok) {
+    await router.replace(homeRouteForRole(result.body.data.role))
+  } else {
+    errors.value = result.body.errors
+    message.value = result.body.message
+  }
+} catch (error) {
+  message.value = error.message
 }
 ```
 
 POST đăng nhập trả 401 khi sai thông tin và 403 khi tài khoản chưa kích hoạt/bị khóa; giữ các message này trên form. Lỗi 422 nằm trong `body.errors` theo tên trường.
+
+`src/services/session.js` chứa trạng thái reactive dùng chung: `user` là tài khoản hiện tại, `loaded` cho biết đã kiểm tra phiên hay chưa. Header đọc trực tiếp `session.user`, nên cập nhật tên/avatar không cần phát event hoặc truyền store qua component.
 
 ## Gọi API
 
@@ -91,16 +101,17 @@ form.append('avatar', file)
 await api('/app/controller/profile.php', { method: 'POST', body: form })
 ```
 
-- 401 từ request nghiệp vụ đã đăng nhập làm mất session và về `/login`; request đăng nhập và kiểm tra session đầu trang tắt điều hướng tự động.
+- 401 từ request nghiệp vụ đã đăng nhập xóa phiên phía giao diện và tải trang `/login`; request đăng nhập và kiểm tra session đầu trang tắt điều hướng tự động.
 - 403 và 422 giữ message/errors trong `body` để view quyết định cách hiển thị.
-- Lỗi mạng hoặc JSON sai định dạng ném `ApiError`; có `status` (0 khi chưa nhận HTTP response) và `body` khi đọc được. Bọc request trong `try/catch` và luôn dọn cờ `loading`/`saving` trong `finally`.
+- Lỗi mạng hoặc JSON sai định dạng ném `Error` thông thường; có `status` (0 khi chưa nhận HTTP response) và `body` khi đọc được. Bọc request trong `try/catch` và luôn dọn cờ `loading`/`saving` trong `finally`.
 - Không đọc cookie bằng JavaScript. Xác minh session bằng GET `/app/controller/login.php` sau khi đăng nhập thành công.
 - API nghiệp vụ vẫn phải kiểm tra role và session trong PHP. Không lấy role từ localStorage.
 
 ## Thành phần chính
 
 - `src/services/api.js`: URL, cookie, JSON/FormData và envelope lỗi.
-- `src/services/auth.js`: bootstrap GET session, login/logout và session reactive dùng chung.
+- `src/services/session.js`: trạng thái phiên reactive dùng chung.
+- `src/services/auth.js`: các hàm `ensureSession()`, `login()`, `logout()` và `updateProfile()`.
 - `src/router/index.js`: routes, role guard và `homeRouteForRole()`.
 - `src/layouts/AppLayout.vue`: layout và menu theo vai trò.
 - `src/components/layout/AppHeader.vue`: avatar, tên, dropdown và Logout.

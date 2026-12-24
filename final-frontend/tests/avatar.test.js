@@ -3,12 +3,12 @@ import { avatarUrl, resolveApiUrl } from '../src/utils/avatar.js'
 
 describe('avatar URL helpers', () => {
   it('resolves an uploaded file against the API origin and encodes its name', () => {
-    expect(avatarUrl({ role: 'user', avatar: 'lan image.png' }, 'http://localhost:8000'))
+    expect(avatarUrl({ role: 'user', avatar: 'lan image.png' }))
       .toBe('http://localhost:8000/web/avatar/lan%20image.png')
   })
 
   it('accepts the profile endpoint avatar_url and uses the API host', () => {
-    expect(avatarUrl({ role: 'user', avatar_url: '/web/avatar/lan.png' }, 'http://localhost:8000'))
+    expect(avatarUrl({ role: 'user', avatar_url: '/web/avatar/lan.png' }))
       .toBe('http://localhost:8000/web/avatar/lan.png')
   })
 

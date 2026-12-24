@@ -6,7 +6,7 @@ import PlaceholderView from '../views/PlaceholderView.vue'
 import SessionUnavailableView from '../views/SessionUnavailableView.vue'
 import UserListView from '../views/admin/UserListView.vue'
 import ProfileView from '../views/user/ProfileView.vue'
-import { sessionStore } from '../services/auth.js'
+import { ensureSession } from '../services/auth.js'
 
 export function homeRouteForRole(role) {
   if (role === 'admin') return { name: 'admin-home' }
@@ -14,11 +14,7 @@ export function homeRouteForRole(role) {
   return { name: 'login' }
 }
 
-function unavailableRoute(fullPath) {
-  return { name: 'session-unavailable', query: { next: fullPath } }
-}
-
-export function createAppRouter(store = sessionStore, { history = createWebHistory() } = {}) {
+export function createAppRouter(history = createWebHistory()) {
   const router = createRouter({
     history,
     routes: [
@@ -32,13 +28,11 @@ export function createAppRouter(store = sessionStore, { history = createWebHisto
         path: '/login',
         name: 'login',
         component: LoginPlaceholderView,
-        meta: { public: true },
       },
       {
         path: '/session-unavailable',
         name: 'session-unavailable',
         component: SessionUnavailableView,
-        meta: { public: true },
       },
       {
         path: '/admin',
@@ -101,29 +95,20 @@ export function createAppRouter(store = sessionStore, { history = createWebHisto
   })
 
   router.beforeEach(async (to) => {
-    if (to.name === 'home') {
-      try {
-        const user = await store.ensureSession()
-        return homeRouteForRole(user?.role)
-      } catch {
-        return unavailableRoute(to.fullPath)
-      }
-    }
-
-    if (!to.meta.requiresAuth) return true
-
-    let user
+    if (to.name !== 'home' && !to.meta.requiresAuth) return true
     try {
-      user = await store.ensureSession()
+      const user = await ensureSession()
+      if (to.name === 'home') {
+        if (!user) return { name: 'login' }
+        return homeRouteForRole(user.role)
+      }
+      if (!user || user.role !== to.meta.role) {
+        return { name: 'login', query: { redirect: to.fullPath } }
+      }
+      return true
     } catch {
-      return unavailableRoute(to.fullPath)
+      return { name: 'session-unavailable' }
     }
-
-    if (!user) return { name: 'login', query: { redirect: to.fullPath } }
-    if (to.meta.role && user.role !== to.meta.role) {
-      return { name: 'login', query: { redirect: to.fullPath } }
-    }
-    return true
   })
 
   return router

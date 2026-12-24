@@ -1,18 +1,20 @@
 <script setup>
-import { computed, inject } from 'vue'
+import { computed } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
 import AppHeader from '../components/layout/AppHeader.vue'
-import { sessionStore } from '../services/auth.js'
-import { sessionStoreKey } from '../services/session-key.js'
+import { session } from '../services/session.js'
 
-const store = inject(sessionStoreKey, sessionStore)
-const links = computed(() => store.state.user?.role === 'admin'
-  ? [{ label: 'Quản lý user', to: { name: 'admin-users' } }]
-  : [
-      { label: 'Khách hàng', to: { name: 'user-customers' } },
-      { label: 'Đơn hàng', to: { name: 'user-orders' } },
-      { label: 'Báo cáo', to: { name: 'user-reports' } },
-    ])
+const links = computed(() => {
+  if (session.user && session.user.role === 'admin') {
+    return [{ label: 'Quản lý user', to: { name: 'admin-users' } }]
+  }
+  return [
+    { label: 'Khách hàng', to: { name: 'user-customers' } },
+    { label: 'Đơn hàng', to: { name: 'user-orders' } },
+    { label: 'Báo cáo', to: { name: 'user-reports' } },
+    { label: 'Hồ sơ', to: { name: 'user-profile' } },
+  ]
+})
 </script>
 
 <template>

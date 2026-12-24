@@ -16,11 +16,10 @@
 ## Cấu trúc
 
 ```
-docs/        Đặc tả đề No3
-final-api/   API PHP (Model – Controller)
+docs/           Đặc tả đề No3
+final-api/      API PHP (Model – Controller)
+final-frontend/ Ứng dụng Vue 3 dùng chung (xem final-frontend/README.md)
 ```
-
-Giao diện Vue (`final-frontend`) và file SQL tạo bảng chưa có, sẽ bổ sung sau.
 
 ## Cài đặt API
 
@@ -41,10 +40,22 @@ Giao diện Vue (`final-frontend`) và file SQL tạo bảng chưa có, sẽ b�
 4. Chạy server:
 
    ```
-   php -S 127.0.0.1:8000
+   php -S localhost:8000
    ```
 
-API mẫu: `http://127.0.0.1:8000/app/controller/announcement.php` (cần có bảng `announcements`).
+API mẫu: `http://localhost:8000/app/controller/announcement.php` (cần có bảng `announcements`).
+
+## Chạy giao diện Vue
+
+Mở terminal thứ hai từ thư mục gốc:
+
+```bash
+cd final-frontend
+npm ci
+npm run dev
+```
+
+Vite chạy tại `http://localhost:5173`; API chạy tại `http://localhost:8000`. Dùng `localhost` cho cả hai địa chỉ để trình duyệt gửi cookie session `SameSite=Lax`. Có thể đặt `VITE_API_BASE_URL` trong `final-frontend/.env.local` nếu API chạy ở địa chỉ khác. Hướng dẫn thêm màn hình, dùng API và xử lý lỗi nằm trong [README frontend](final-frontend/README.md).
 
 ## Phân quyền trong API (`app/common/auth.php`)
 

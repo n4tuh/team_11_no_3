@@ -1,12 +1,13 @@
 <script setup>
 // No5 [User] Hồ sơ: xem / sửa tên hiển thị, avatar và đổi mật khẩu của chính user đang đăng nhập.
 // API: final-api/app/controller/profile.php (id luôn lấy từ session, không gửi id).
-// Khi #23 có src/services/api.js thì có thể thay hàm request() bên dưới bằng hàm dùng chung.
-import { onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { api } from '../../services/api.js'
+import { updateProfile } from '../../services/auth.js'
+import { session } from '../../services/session.js'
+import { resolveApiUrl } from '../../utils/avatar.js'
 
-// Cùng tên máy với Vite (localhost) để trình duyệt gửi cookie session SameSite=Lax (xem README, mục API đăng nhập).
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
-const PROFILE_URL = `${API_BASE}/app/controller/profile.php`
+const PROFILE_URL = '/app/controller/profile.php'
 const AVATAR_TYPES = ['jpg', 'jpeg', 'png', 'gif']
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 
@@ -26,46 +27,33 @@ const pw = reactive({
   saving: false,
 })
 
-async function request(url, options = {}) {
-  const response = await fetch(url, { credentials: 'include', ...options })
-  let body = null
-  try {
-    body = await response.json()
-  } catch {
-    body = { success: false, message: 'Máy chủ trả về dữ liệu không hợp lệ.', errors: {} }
-  }
-  if (response.status === 401 || response.status === 403) {
-    // Chưa đăng nhập / bị khóa / không phải user: về màn hình đăng nhập.
-    window.location.href = '/login'
-  }
-  return { status: response.status, body }
-}
-
 function avatarSrc(url) {
-  return url ? `${API_BASE}${url}` : null
+  return resolveApiUrl(url)
 }
 
-function applyProfile(data) {
+function applyProfile(data, sessionVersion) {
+  if (!updateProfile(data, sessionVersion)) return
+
   profile.email = data.email
   profile.name = data.name
   profile.avatar_url = data.avatar_url
   info.name = data.name
-  // Báo cho header (avatar + tên) cập nhật theo.
-  window.dispatchEvent(new CustomEvent('user-updated', { detail: data }))
 }
 
 async function load() {
+  const sessionVersion = session.version
   loading.value = true
   loadError.value = ''
   try {
-    const { body } = await request(PROFILE_URL)
+    const { body } = await api(PROFILE_URL)
+    if (sessionVersion !== session.version) return
     if (body.success) {
-      applyProfile(body.data)
+      applyProfile(body.data, sessionVersion)
     } else {
       loadError.value = body.message
     }
-  } catch {
-    loadError.value = 'Không kết nối được máy chủ.'
+  } catch (error) {
+    loadError.value = error.message || 'Không kết nối được máy chủ.'
   } finally {
     loading.value = false
   }
@@ -84,7 +72,7 @@ function validateInfo() {
   const errors = {}
   const name = info.name.trim()
   if (name === '') errors.name = 'Hãy nhập tên hiển thị.'
-  else if ([...name].length > 50) errors.name = 'Không nhập quá 50 ký tự.'
+  else if (Array.from(name).length > 50) errors.name = 'Không nhập quá 50 ký tự.'
   if (info.file) {
     const ext = info.file.name.split('.').pop().toLowerCase()
     if (!AVATAR_TYPES.includes(ext)) errors.avatar = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.'
@@ -103,10 +91,12 @@ async function saveInfo() {
   if (info.file) form.append('avatar', info.file)
 
   info.saving = true
+  const sessionVersion = session.version
   try {
-    const { body } = await request(PROFILE_URL, { method: 'POST', body: form })
+    const { body } = await api(PROFILE_URL, { method: 'POST', body: form })
+    if (sessionVersion !== session.version) return
     if (body.success) {
-      applyProfile(body.data)
+      applyProfile(body.data, sessionVersion)
       info.message = body.message
       info.file = null
       if (info.preview) URL.revokeObjectURL(info.preview)
@@ -116,8 +106,8 @@ async function saveInfo() {
       info.errors = body.errors || {}
       if (!Object.keys(info.errors).length) info.errors = { form: body.message }
     }
-  } catch {
-    info.errors = { form: 'Không kết nối được máy chủ.' }
+  } catch (error) {
+    info.errors = { form: error.message || 'Không kết nối được máy chủ.' }
   } finally {
     info.saving = false
   }
@@ -126,7 +116,7 @@ async function saveInfo() {
 function validatePassword() {
   const errors = {}
   if (pw.current_password === '') errors.current_password = 'Hãy nhập mật khẩu hiện tại.'
-  const len = [...pw.new_password].length
+  const len = Array.from(pw.new_password).length
   if (pw.new_password === '') errors.new_password = 'Hãy nhập mật khẩu mới.'
   else if (len < 8 || len > 32) errors.new_password = 'Mật khẩu từ 8 đến 32 ký tự.'
   else if (!/\p{L}/u.test(pw.new_password) || !/\d/.test(pw.new_password))
@@ -145,16 +135,18 @@ async function savePassword() {
   if (Object.keys(pw.errors).length) return
 
   pw.saving = true
+  const sessionVersion = session.version
   try {
-    const { body } = await request(`${PROFILE_URL}?action=password`, {
+    const { body } = await api(PROFILE_URL, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      query: { action: 'password' },
+      body: {
         current_password: pw.current_password,
         new_password: pw.new_password,
         new_password_confirm: pw.new_password_confirm,
-      }),
+      },
     })
+    if (sessionVersion !== session.version) return
     if (body.success) {
       pw.message = body.message
       pw.current_password = ''
@@ -164,14 +156,17 @@ async function savePassword() {
       pw.errors = body.errors || {}
       if (!Object.keys(pw.errors).length) pw.errors = { form: body.message }
     }
-  } catch {
-    pw.errors = { form: 'Không kết nối được máy chủ.' }
+  } catch (error) {
+    pw.errors = { form: error.message || 'Không kết nối được máy chủ.' }
   } finally {
     pw.saving = false
   }
 }
 
 onMounted(load)
+onBeforeUnmount(() => {
+  if (info.preview) URL.revokeObjectURL(info.preview)
+})
 </script>
 
 <template>

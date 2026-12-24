@@ -2,11 +2,11 @@
 // [Admin] Quản lý user > tìm kiếm (No2).
 // Quyền thật kiểm tra ở API (admin_user.php gọi require_admin()); màn hình này chỉ hiển thị.
 // Mặc định localhost:8000 (không dùng 127.0.0.1): cookie SameSite=Lax chỉ được gửi khi Vue (localhost:5173) và API cùng site.
-// Khi khung final-frontend (#23) có src/services/api.js thì thay hàm request() bên dưới bằng api.js.
-import { onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { api } from '../../services/api.js'
+import { resolveApiUrl } from '../../utils/avatar.js'
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
-const ENDPOINT = `${API_BASE}/app/controller/admin_user.php`
+const ENDPOINT = '/app/controller/admin_user.php'
 
 const STATUS_LABELS = { 0: 'Chưa kích hoạt', 1: 'Hoạt động', 2: 'Bị khóa' }
 
@@ -21,42 +21,36 @@ const preview = ref(null) // URL ảnh đang xem lớn
 const confirmBox = ref(null) // { text, okLabel, run }
 const busy = ref(false)
 
-async function request(method, query = {}, body = null) {
-  const url = new URL(ENDPOINT)
-  Object.entries(query).forEach(([key, value]) => url.searchParams.set(key, value))
-  const response = await fetch(url, {
-    method,
-    credentials: 'include',
-    headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : null,
-  })
-  let json = null
-  try {
-    json = await response.json()
-  } catch {
-    json = { success: false, message: 'Không đọc được phản hồi từ máy chủ.' }
-  }
-  if (response.status === 401) {
-    window.location.href = '/login'
-  }
-  return { ok: response.ok && json.success, status: response.status, json }
+function request(method, query = {}, body = null) {
+  return api(ENDPOINT, { method, query, body })
 }
 
+let loadRequestId = 0
+
 async function load() {
+  const requestId = ++loadRequestId
   loading.value = true
   const query = { page: page.value, per_page: perPage.value }
   if (filters.status !== '') query.status = filters.status
   if (filters.q.trim() !== '') query.q = filters.q.trim()
   if (filters.reset_requested) query.reset_requested = 1
-  const { ok, json } = await request('GET', query)
-  loading.value = false
-  if (!ok) {
-    notice.value = { type: 'error', text: json.message }
-    return
+  try {
+    const { ok, body } = await request('GET', query)
+    if (requestId !== loadRequestId) return
+    if (!ok) {
+      notice.value = { type: 'error', text: body.message }
+      return
+    }
+    users.value = body.data.items
+    pagination.value = body.data.pagination
+    page.value = body.data.pagination.page
+  } catch (error) {
+    if (requestId === loadRequestId) {
+      notice.value = { type: 'error', text: error.message || 'Không kết nối được máy chủ.' }
+    }
+  } finally {
+    if (requestId === loadRequestId) loading.value = false
   }
-  users.value = json.data.items
-  pagination.value = json.data.pagination
-  page.value = json.data.pagination.page
 }
 
 function search() {
@@ -77,7 +71,7 @@ function changePerPage() {
 }
 
 function avatarUrl(user) {
-  return user.avatar ? `${API_BASE}/web/avatar/${encodeURIComponent(user.avatar)}` : ''
+  return resolveApiUrl(user.avatar ? `/web/avatar/${encodeURIComponent(user.avatar)}` : null) || ''
 }
 
 function formatDate(value) {
@@ -92,11 +86,17 @@ async function confirmOk() {
   const box = confirmBox.value
   if (!box || busy.value) return
   busy.value = true
-  const { ok, json } = await box.run()
-  busy.value = false
-  confirmBox.value = null
-  notice.value = { type: ok ? 'success' : 'error', text: json.message }
-  load() // trạng thái có thể đã đổi (kể cả khi lỗi 409 do admin khác vừa xử lý)
+  try {
+    const { ok, body } = await box.run()
+    confirmBox.value = null
+    notice.value = { type: ok ? 'success' : 'error', text: body.message }
+    await load() // trạng thái có thể đã đổi (kể cả khi lỗi 409 do admin khác vừa xử lý)
+  } catch (error) {
+    notice.value = { type: 'error', text: error.message || 'Không kết nối được máy chủ.' }
+  } finally {
+    busy.value = false
+    confirmBox.value = null
+  }
 }
 
 function lock(user) {
@@ -128,6 +128,11 @@ function onKeydown(event) {
 onMounted(() => {
   load()
   window.addEventListener('keydown', onKeydown)
+})
+
+onBeforeUnmount(() => {
+  loadRequestId += 1
+  window.removeEventListener('keydown', onKeydown)
 })
 </script>
 

@@ -37,7 +37,7 @@ Thêm file view trong `src/views/<role>/`, import vào `src/router/index.js`, r�
 
 Vite dev tự trả `index.html` cho URL sâu. Nếu deploy production bằng web server, cấu hình các URL của ứng dụng không khớp file/tài nguyên tĩnh trả về `index.html` để Vue Router xử lý.
 
-`src/views/auth/LoginPlaceholderView.vue` là điểm gắn UI đăng nhập. Hùng có thể thay nội dung component, dùng hàm `login()` và `homeRouteForRole(role)`:
+Route `/login` trong `src/router/index.js` là điểm gắn UI đăng nhập. Hùng có thể thay `PlaceholderView` bằng view đăng nhập, dùng hàm `login()` và `homeRouteForRole(role)`:
 
 ```js
 import { useRouter } from 'vue-router'

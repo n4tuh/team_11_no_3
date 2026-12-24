@@ -1,9 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '../layouts/AppLayout.vue'
-import LoginPlaceholderView from '../views/auth/LoginPlaceholderView.vue'
-import NotFoundView from '../views/NotFoundView.vue'
 import PlaceholderView from '../views/PlaceholderView.vue'
-import SessionUnavailableView from '../views/SessionUnavailableView.vue'
 import UserListView from '../views/admin/UserListView.vue'
 import ProfileView from '../views/user/ProfileView.vue'
 import { ensureSession } from '../services/auth.js'
@@ -27,12 +24,18 @@ export function createAppRouter(history = createWebHistory()) {
       {
         path: '/login',
         name: 'login',
-        component: LoginPlaceholderView,
+        component: PlaceholderView,
+        props: { title: 'Đăng nhập', message: 'Hùng có thể gắn biểu mẫu đăng nhập vào route này.' },
       },
       {
         path: '/session-unavailable',
         name: 'session-unavailable',
-        component: SessionUnavailableView,
+        component: PlaceholderView,
+        props: {
+          title: 'Chưa kiểm tra được phiên đăng nhập',
+          message: 'Không kết nối được máy chủ. Hãy kiểm tra kết nối rồi thử lại.',
+          retry: true,
+        },
       },
       {
         path: '/admin',
@@ -49,7 +52,8 @@ export function createAppRouter(history = createWebHistory()) {
           {
             path: ':pathMatch(.*)*',
             name: 'admin-not-found',
-            component: NotFoundView,
+            component: PlaceholderView,
+            props: { title: 'Không tìm thấy trang' },
           },
         ],
       },
@@ -86,11 +90,17 @@ export function createAppRouter(history = createWebHistory()) {
           {
             path: ':pathMatch(.*)*',
             name: 'user-not-found',
-            component: NotFoundView,
+            component: PlaceholderView,
+            props: { title: 'Không tìm thấy trang' },
           },
         ],
       },
-      { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
+      {
+        path: '/:pathMatch(.*)*',
+        name: 'not-found',
+        component: PlaceholderView,
+        props: { title: 'Không tìm thấy trang' },
+      },
     ],
   })
 

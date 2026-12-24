@@ -103,21 +103,16 @@ async function signOut() {
 </template>
 
 <style scoped>
-.app-header { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 24px; background: #fff; border-bottom: 1px solid #e4e9f0; }
-.brand { color: #174ea6; font-size: 18px; font-weight: 750; text-decoration: none; }
+.app-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: #fff; border-bottom: 1px solid #ddd; }
+.brand { color: #174ea6; font-weight: bold; text-decoration: none; }
 .account-menu { position: relative; }
-.account-trigger { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: inherit; cursor: pointer; }
-.account-trigger:hover, .account-trigger:focus-visible { border-color: #dce4f0; background: #f8faff; }
-.account-avatar { display: block; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
-.default-avatar { overflow: hidden; background: #e4e7ec; }
+.account-trigger { display: flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; }
+.account-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.default-avatar { background: #e4e7ec; }
 .default-avatar svg { width: 100%; height: 100%; fill: #aeb6c2; }
 .account-name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.chevron { color: #6e7785; }
-.dropdown { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; min-width: 210px; padding: 8px; border: 1px solid #dce2ea; border-radius: 10px; background: #fff; box-shadow: 0 14px 35px rgb(23 39 61 / 16%); }
-.dropdown a, .dropdown button { display: block; width: 100%; padding: 10px; border: 0; border-radius: 6px; background: transparent; color: #202733; text-align: left; text-decoration: none; cursor: pointer; }
-.dropdown a:hover, .dropdown button:hover:not(:disabled) { background: #f1f5fb; }
-.dropdown button:disabled { opacity: .55; cursor: wait; }
-.login-time { margin: 4px 10px 8px; color: #687487; font-size: 13px; }
-.logout-error { margin: 7px 10px; color: #9b2828; font-size: 13px; }
-@media (max-width: 520px) { .app-header { padding-inline: 12px; } .brand { font-size: 16px; } .account-name { max-width: 125px; } }
+.dropdown { position: absolute; z-index: 1; top: 100%; right: 0; min-width: 180px; padding: 8px; background: #fff; border: 1px solid #ddd; }
+.dropdown a, .dropdown button { display: block; width: 100%; padding: 8px; border: 0; background: none; text-align: left; cursor: pointer; }
+.login-time, .logout-error { margin: 8px; }
+.logout-error { color: #b00; }
 </style>

@@ -37,9 +37,8 @@ const links = computed(() => {
 </template>
 
 <style scoped>
-.app-shell { min-height: 100vh; }
-.primary-nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 24px; background: #fff; border-bottom: 1px solid #e4e9f0; }
-.primary-nav a { padding: 8px 12px; border-radius: 7px; text-decoration: none; color: #465268; }
-.primary-nav a:hover, .primary-nav a.active { color: #174ea6; background: #edf4ff; }
-.main-content { padding: 1px 16px 32px; }
+.primary-nav { display: flex; gap: 12px; padding: 12px 20px; background: #fff; }
+.primary-nav a { color: #465268; text-decoration: none; }
+.primary-nav a.active { color: #174ea6; font-weight: bold; }
+.main-content { padding: 16px; }
 </style>
